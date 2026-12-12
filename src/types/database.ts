@@ -1,11 +1,13 @@
 export type OrderStatus = "New" | "Paid" | "Shipped" | "Done";
 export type PaymentStatus = "Unpaid" | "Paid";
+export type SellerPlan = "free" | "monthly" | "lifetime";
 
 export interface Seller {
   id: string;
   email: string;
   slug: string;
   store_name: string;
+  plan?: SellerPlan;
   created_at?: string;
 }
 
@@ -26,6 +28,7 @@ export interface Product {
   price: number;
   stock: number;
   cost_price: number | null;
+  photo_url?: string | null;
   active: boolean;
   created_at?: string;
 }
@@ -36,6 +39,7 @@ export interface PublicProduct {
   name: string;
   price: number;
   stock: number;
+  photo_url?: string | null;
   active: boolean;
 }
 

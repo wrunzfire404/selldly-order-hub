@@ -1,4 +1,4 @@
--- Selldly Order Hub v1 - Supabase Schema, Customer CRM, Invoices & Atomic Order Placement RPC
+-- Selldly Order Hub v1 - Complete Supabase Schema, CRM, Invoices, Free-Tier Limit & Tracking
 -- Run this SQL in your Supabase project's SQL Editor.
 
 create extension if not exists "pgcrypto";
@@ -9,8 +9,11 @@ create table if not exists public.sellers (
   email text not null,
   slug text not null unique,
   store_name text not null,
+  plan text not null default 'free' check (plan in ('free', 'monthly', 'lifetime')),
   created_at timestamptz not null default now()
 );
+
+alter table public.sellers add column if not exists plan text not null default 'free';
 
 -- 2. Customers table (CRM, auto-populated on each order)
 create table if not exists public.customers (
@@ -34,9 +37,12 @@ create table if not exists public.products (
   price numeric(10, 2) not null check (price >= 0),
   stock integer not null default 0 check (stock >= 0),
   cost_price numeric(10, 2) check (cost_price is null or cost_price >= 0),
+  photo_url text,
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
+
+alter table public.products add column if not exists photo_url text;
 
 create index if not exists products_seller_id_idx on public.products(seller_id);
 
@@ -57,7 +63,6 @@ create table if not exists public.orders (
   created_at timestamptz not null default now()
 );
 
--- Safe migrations if orders table already existed from initial v1
 alter table public.orders add column if not exists customer_id uuid references public.customers(id) on delete set null;
 alter table public.orders add column if not exists invoice_number text;
 alter table public.orders add column if not exists payment_status text not null default 'Unpaid';
@@ -163,7 +168,6 @@ create policy "Sellers can view own order items"
   );
 
 -- Atomic order placement RPC for anonymous buyers
--- Validates stock, decrements product stock, upserts customer CRM, generates ORD-YYYYMMDD-NNN invoice number, creates order & order_items.
 create or replace function public.place_order(
   p_seller_slug text,
   p_buyer_name text,
@@ -181,6 +185,8 @@ as $$
 declare
   v_seller_id uuid;
   v_store_name text;
+  v_seller_plan text;
+  v_monthly_count integer;
   v_customer_id uuid;
   v_order_id uuid;
   v_today_str text;
@@ -197,13 +203,26 @@ begin
     raise exception 'Please select at least one product.';
   end if;
 
-  select id, store_name
-  into v_seller_id, v_store_name
+  select id, store_name, coalesce(plan, 'free')
+  into v_seller_id, v_store_name, v_seller_plan
   from public.sellers
   where slug = p_seller_slug;
 
   if v_seller_id is null then
-    raise exception 'Seller not found.';
+    raise exception 'Store not found.';
+  end if;
+
+  -- Enforce Free tier limit (10 orders per calendar month)
+  if v_seller_plan = 'free' then
+    select count(*)
+    into v_monthly_count
+    from public.orders
+    where seller_id = v_seller_id
+      and created_at >= date_trunc('month', now() at time zone 'UTC');
+
+    if v_monthly_count >= 10 then
+      raise exception 'MONTHLY_ORDER_LIMIT_REACHED';
+    end if;
   end if;
 
   if trim(coalesce(p_buyer_name, '')) = '' then
@@ -211,7 +230,7 @@ begin
   end if;
 
   if trim(coalesce(p_buyer_phone, '')) = '' then
-    raise exception 'Phone / WhatsApp number is required.';
+    raise exception 'WhatsApp / phone number is required.';
   end if;
 
   if trim(coalesce(p_buyer_address, '')) = '' then
@@ -286,7 +305,7 @@ begin
     for update;
 
     if not found or not v_product.active then
-      raise exception 'Product is no longer available.';
+      raise exception 'One of the selected products is no longer available.';
     end if;
 
     if v_product.stock <= 0 then

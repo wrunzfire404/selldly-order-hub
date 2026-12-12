@@ -7,14 +7,16 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
+export function isDevEnvironment(): boolean {
+  return process.env.NODE_ENV === "development";
+}
+
 export function createClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!url || !key) {
-    throw new Error(
-      "Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY environment variables."
-    );
+    throw new Error("SERVICE_NOT_CONFIGURED");
   }
 
   return createBrowserClient(url, key);

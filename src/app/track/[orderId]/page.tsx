@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { createClient, isSupabaseConfiguredServer } from "@/lib/supabase/server";
 import TrackOrderClient from "@/components/TrackOrderClient";
+import { findDemoTrackedOrders } from "@/lib/demo-data";
 import type { TrackedOrder } from "@/types/database";
 
 interface TrackOrderPageProps {
@@ -13,13 +14,18 @@ async function TrackOrderContent({ params }: TrackOrderPageProps) {
 
   let initialOrders: TrackedOrder[] = [];
 
-  if (isSupabaseConfiguredServer() && decodedQuery && decodedQuery !== "lookup") {
-    const supabase = await createClient();
-    const { data } = await supabase.rpc("track_order", {
-      p_query: decodedQuery,
-    });
-    if (Array.isArray(data)) {
-      initialOrders = data as TrackedOrder[];
+  if (decodedQuery && decodedQuery !== "lookup") {
+    const demoMatches = findDemoTrackedOrders(decodedQuery);
+    if (demoMatches.length > 0) {
+      initialOrders = demoMatches;
+    } else if (isSupabaseConfiguredServer()) {
+      const supabase = await createClient();
+      const { data } = await supabase.rpc("track_order", {
+        p_query: decodedQuery,
+      });
+      if (Array.isArray(data)) {
+        initialOrders = data as TrackedOrder[];
+      }
     }
   }
 

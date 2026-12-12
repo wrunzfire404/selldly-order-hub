@@ -11,7 +11,7 @@ async function ProductsContent() {
 
   const { data: productsData } = await supabase
     .from("products")
-    .select("id, seller_id, name, price, stock, cost_price, active, created_at")
+    .select("id, seller_id, name, price, stock, cost_price, photo_url, active, created_at")
     .eq("seller_id", seller.id)
     .order("created_at", { ascending: false });
 

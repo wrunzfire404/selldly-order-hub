@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { createClient, isDevEnvironment, isSupabaseConfigured } from "@/lib/supabase/client";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,13 +13,19 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   const configured = isSupabaseConfigured();
+  const isDev = isDevEnvironment();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setError(null);
 
     if (!configured) {
-      setError("Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local.");
+      setError(
+        isDev
+          ? "Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local."
+          : "Sign-in service is temporarily unavailable. Please try again shortly or explore the live demo."
+      );
       return;
     }
 
@@ -32,14 +38,18 @@ export default function LoginPage() {
       });
 
       if (signInError) {
-        setError(signInError.message);
+        setError(
+          signInError.message.toLowerCase().includes("invalid login")
+            ? "Incorrect email or password. Please try again."
+            : signInError.message
+        );
         return;
       }
 
       router.push("/dashboard");
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to sign in.");
+    } catch {
+      setError("Network error while signing in. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -56,14 +66,15 @@ export default function LoginPage() {
         </Link>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-7 sm:p-8 shadow-lg shadow-slate-200/60">
-          <h1 className="text-2xl font-bold text-gray-900">Seller login</h1>
-          <p className="mt-1 text-sm text-gray-600">
+          <h1 className="text-2xl font-bold text-slate-900">Seller login</h1>
+          <p className="mt-1 text-sm text-slate-600">
             Sign in to view orders and manage your products.
           </p>
 
-          {!configured && (
+          {!configured && isDev && (
             <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-              Supabase environment variables are missing. Copy <code className="font-mono">.env.local.example</code> to <code className="font-mono">.env.local</code> and add your Supabase keys.
+              Development notice: add <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
+              <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to <code className="font-mono">.env.local</code>.
             </div>
           )}
 
@@ -75,7 +86,7 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1">
                 Email
               </label>
               <input
@@ -85,12 +96,12 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 focus:border-[#16a34a] focus:outline-none focus:ring-1 focus:ring-[#16a34a]"
+                className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#16a34a] focus:outline-none focus:ring-1 focus:ring-[#16a34a]"
               />
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1">
                 Password
               </label>
               <input
@@ -100,7 +111,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900 focus:border-[#16a34a] focus:outline-none focus:ring-1 focus:ring-[#16a34a]"
+                className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#16a34a] focus:outline-none focus:ring-1 focus:ring-[#16a34a]"
               />
             </div>
 
@@ -113,12 +124,20 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-gray-600">
-            Don&apos;t have an account?{" "}
-            <Link href="/signup" className="font-semibold text-[#16a34a] hover:underline">
-              Start free
-            </Link>
-          </p>
+          <div className="mt-6 space-y-2 text-center text-sm text-slate-600">
+            <p>
+              Don&apos;t have an account?{" "}
+              <Link href="/signup" className="font-semibold text-[#16a34a] hover:underline">
+                Start free
+              </Link>
+            </p>
+            <p className="text-xs text-slate-500">
+              Want to preview first?{" "}
+              <Link href="/demo" className="font-semibold text-[#16a34a] hover:underline">
+                Try demo dashboard
+              </Link>
+            </p>
+          </div>
         </div>
       </div>
     </div>

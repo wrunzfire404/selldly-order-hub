@@ -21,7 +21,7 @@ export async function requireSellerSession(): Promise<{
 
   const { data: existingSeller } = await supabase
     .from("sellers")
-    .select("id, email, slug, store_name, created_at")
+    .select("id, email, slug, store_name, plan, created_at")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -29,7 +29,6 @@ export async function requireSellerSession(): Promise<{
     return { seller: existingSeller as Seller };
   }
 
-  // Create seller profile from user metadata if it wasn't created during email-confirmed signup
   const metaStoreName =
     (user.user_metadata?.store_name as string | undefined) ||
     user.email?.split("@")[0] ||
@@ -57,8 +56,9 @@ export async function requireSellerSession(): Promise<{
       email: user.email ?? "",
       slug: slugCandidate,
       store_name: metaStoreName,
+      plan: "free",
     })
-    .select("id, email, slug, store_name, created_at")
+    .select("id, email, slug, store_name, plan, created_at")
     .single();
 
   if (error || !createdSeller) {

@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Search, CheckCircle2, Circle, PackageCheck } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { findDemoTrackedOrders } from "@/lib/demo-data";
 import {
   ORDER_STATUSES,
   PAYMENT_BADGE_CLASSES,
@@ -25,38 +27,53 @@ export default function TrackOrderClient({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
+  async function runLookup(rawQuery: string) {
     setError(null);
-    const trimmed = query.trim();
+    const trimmed = rawQuery.trim();
     if (!trimmed) {
-      setError("Please enter an order ID or phone number.");
-      return;
-    }
-    if (!isSupabaseConfigured()) {
-      setError("Supabase is not configured.");
+      setError("Please enter an order ID or WhatsApp number.");
       return;
     }
 
     setLoading(true);
     try {
+      // Check demo orders first so demo tracking always works
+      const demoMatches = findDemoTrackedOrders(trimmed);
+      if (demoMatches.length > 0) {
+        setOrders(demoMatches);
+        setSearched(true);
+        return;
+      }
+
+      if (!isSupabaseConfigured()) {
+        setOrders([]);
+        setSearched(true);
+        return;
+      }
+
       const supabase = createClient();
       const { data, error: rpcError } = await supabase.rpc("track_order", {
         p_query: trimmed,
       });
 
       if (rpcError) {
-        setError(rpcError.message);
+        setError("Could not look up your order right now. Please try again.");
         return;
       }
 
       setOrders(Array.isArray(data) ? (data as TrackedOrder[]) : []);
       setSearched(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to look up order.");
+    } catch {
+      setError("Network error while checking your order. Please try again.");
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleSearch(e: React.FormEvent) {
+    e.preventDefault();
+    if (loading) return;
+    await runLookup(query);
   }
 
   return (
@@ -65,23 +82,23 @@ export default function TrackOrderClient({
         <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-green-50 text-[#16a34a] mb-3">
           <PackageCheck className="h-6 w-6" />
         </div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
+        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
           Track your order
         </h1>
-        <p className="mt-1 text-sm text-gray-600">
-          Enter your order ID (e.g. ORD-20261211-001) or phone number.
+        <p className="mt-1 text-sm text-slate-600">
+          Enter your order ID (e.g. ORD-20261211-001) or WhatsApp number.
         </p>
       </div>
 
       <form onSubmit={handleSearch} className="mb-6 space-y-2.5">
         <div className="relative">
-          <Search className="h-4 w-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Order ID or phone number..."
-            className="w-full rounded-xl border border-gray-300 bg-white pl-10 pr-4 py-3 text-base text-gray-900 focus:border-[#16a34a] focus:outline-none focus:ring-1 focus:ring-[#16a34a]"
+            placeholder="Order ID or WhatsApp number..."
+            className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 py-3 text-base text-slate-900 focus:border-[#16a34a] focus:outline-none focus:ring-1 focus:ring-[#16a34a]"
           />
         </div>
         <button
@@ -91,6 +108,20 @@ export default function TrackOrderClient({
         >
           {loading ? "Checking..." : "Track Order"}
         </button>
+
+        <p className="text-center text-xs text-slate-500 pt-1">
+          Try a demo lookup:{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("ORD-DEMO-001");
+              void runLookup("ORD-DEMO-001");
+            }}
+            className="font-mono font-semibold text-[#16a34a] hover:underline cursor-pointer"
+          >
+            ORD-DEMO-001
+          </button>
+        </p>
       </form>
 
       {error && (
@@ -100,10 +131,10 @@ export default function TrackOrderClient({
       )}
 
       {searched && orders.length === 0 && !loading && (
-        <div className="rounded-xl border border-gray-200 bg-gray-50 p-6 text-center">
-          <p className="text-base font-semibold text-gray-900">Order not found</p>
-          <p className="mt-1 text-sm text-gray-600">
-            Double-check your order ID (like ORD-20261211-001) or phone number and try again.
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs">
+          <p className="text-base font-semibold text-slate-900">Order not found</p>
+          <p className="mt-1 text-sm text-slate-600">
+            We couldn&apos;t find an order matching that ID or WhatsApp number. Please check and try again.
           </p>
         </div>
       )}
@@ -119,21 +150,21 @@ export default function TrackOrderClient({
           return (
             <div
               key={order.id}
-              className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 space-y-5"
+              className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5 shadow-xs"
             >
-              <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-4">
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-[#16a34a]">
                     {order.store_name}
                   </p>
-                  <p className="font-mono text-base font-bold text-gray-900 mt-0.5">
+                  <p className="font-mono text-base font-bold text-slate-900 mt-0.5">
                     {order.invoice_number}
                   </p>
-                  <p className="text-xs text-gray-500 mt-0.5">{dateLabel}</p>
+                  <p className="text-xs text-slate-500 mt-0.5">{dateLabel}</p>
                 </div>
 
                 <div className="text-right">
-                  <p className="text-lg font-bold text-gray-900">
+                  <p className="text-lg font-bold text-slate-900">
                     {formatUSD(Number(order.total_amount))}
                   </p>
                   <span
@@ -148,7 +179,7 @@ export default function TrackOrderClient({
 
               {/* Simple Status Timeline */}
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
                   Order progress
                 </p>
                 <div className="grid grid-cols-4 gap-2">
@@ -161,7 +192,7 @@ export default function TrackOrderClient({
                           className={`flex h-8 w-8 items-center justify-center rounded-full border ${
                             reached
                               ? "border-[#16a34a] bg-[#16a34a] text-white"
-                              : "border-gray-300 bg-white text-gray-400"
+                              : "border-slate-300 bg-white text-slate-400"
                           }`}
                         >
                           {reached ? (
@@ -175,8 +206,8 @@ export default function TrackOrderClient({
                             isCurrent
                               ? "text-[#16a34a]"
                               : reached
-                              ? "text-gray-900"
-                              : "text-gray-400"
+                              ? "text-slate-900"
+                              : "text-slate-400"
                           }`}
                         >
                           {step}
@@ -188,25 +219,25 @@ export default function TrackOrderClient({
               </div>
 
               {/* Order Details */}
-              <div className="border-t border-gray-100 pt-4 text-sm space-y-1.5">
-                <p className="text-gray-700">
-                  <span className="font-semibold text-gray-900">Buyer:</span>{" "}
+              <div className="border-t border-slate-100 pt-4 text-sm space-y-1.5">
+                <p className="text-slate-700">
+                  <span className="font-semibold text-slate-900">Buyer:</span>{" "}
                   {order.buyer_name}
                 </p>
-                <p className="text-gray-700">
-                  <span className="font-semibold text-gray-900">Delivery:</span>{" "}
+                <p className="text-slate-700">
+                  <span className="font-semibold text-slate-900">Delivery:</span>{" "}
                   {order.delivery_method}
                 </p>
               </div>
 
               {order.items && order.items.length > 0 && (
-                <div className="border-t border-gray-100 pt-3 space-y-1.5 text-sm">
+                <div className="border-t border-slate-100 pt-3 space-y-1.5 text-sm">
                   {order.items.map((item, idx) => (
                     <div key={idx} className="flex justify-between">
-                      <span className="text-gray-700">
+                      <span className="text-slate-700">
                         {item.product_name} &times; {item.quantity}
                       </span>
-                      <span className="font-medium text-gray-900">
+                      <span className="font-medium text-slate-900">
                         {formatUSD(Number(item.subtotal))}
                       </span>
                     </div>
@@ -218,8 +249,10 @@ export default function TrackOrderClient({
         })}
       </div>
 
-      <p className="mt-8 text-center text-xs text-gray-400">
-        Powered by Selldly Order Hub
+      <p className="mt-8 text-center text-xs text-slate-400">
+        <Link href="/" className="hover:underline">
+          Powered by Selldly Order Hub
+        </Link>
       </p>
     </div>
   );

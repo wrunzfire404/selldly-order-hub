@@ -134,8 +134,14 @@ export default function LandingPage() {
                     <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
                   </Link>
                   <Link
+                    href="/order/demo"
+                    className="inline-flex items-center gap-2 rounded-md border border-[#16a34a] bg-green-50/70 px-6 py-3.5 text-sm font-semibold text-[#16a34a] hover:bg-green-100 hover:-translate-y-0.5 transition-all duration-200 active:translate-y-0"
+                  >
+                    Try demo
+                  </Link>
+                  <Link
                     href="/login"
-                    className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-6 py-3.5 text-sm font-semibold text-slate-800 hover:border-slate-300 hover:bg-slate-50 hover:-translate-y-0.5 transition-all duration-200 active:translate-y-0"
+                    className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-800 hover:border-slate-300 hover:bg-slate-50 hover:-translate-y-0.5 transition-all duration-200 active:translate-y-0"
                   >
                     Seller login
                   </Link>
@@ -329,8 +335,17 @@ export default function LandingPage() {
                 Choose the plan that fits your business
               </h2>
               <p className="mt-3 text-base text-slate-600">
-                Launching price $9 for first 50 users (normal price $15/month).
+                Start free (1 order link, up to 10 orders/month). Launching price $9 for first 50 users (normal price $15/month).
               </p>
+              <div className="mt-4">
+                <Link
+                  href="/demo"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#16a34a] bg-green-50/70 px-4 py-2 text-xs font-semibold text-[#16a34a] hover:bg-green-100 transition-colors"
+                >
+                  Try demo dashboard
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
             </div>
 
             <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-8 max-w-3xl mx-auto items-stretch">
